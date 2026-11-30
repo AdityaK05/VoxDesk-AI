@@ -21,28 +21,28 @@ Everything runs on one machine, bound to `127.0.0.1`. Control (ARI), media (RTP)
 ```mermaid
 flowchart LR
   subgraph Telephony ["Telephony (Part 2)"]
-    LP["Linphone\next 1001 / 1002"]
-    AST["Asterisk 22 PJSIP\nprivate loopback PBX\n6000 AI - 6001 probe - 6002 echo"]
+    LP["Linphone<br/>ext 1001 / 1002"]
+    AST["Asterisk 22 PJSIP<br/>private loopback PBX<br/>6000 AI - 6001 probe - 6002 echo"]
     LP <-- "SIP + call RTP" --> AST
   end
   subgraph Gateway ["Voice gateway (Part 4)"]
-    GW["asyncio session manager\n1 concurrent call, busy for 2nd"]
-    RTP["RTP engine\njitter + loss fill + 20 ms pacing"]
-    VAD["VAD + segmenter\nSilero ONNX or energy"]
+    GW["asyncio session manager<br/>1 concurrent call, busy for 2nd"]
+    RTP["RTP engine<br/>jitter + loss fill + 20 ms pacing"]
+    VAD["VAD + segmenter<br/>Silero ONNX or energy"]
   end
   subgraph Speech ["Speech services (Part 3)"]
-    STT["Faster-Whisper tiny/base\nCPU int8, multilingual"]
-    TTS["Piper voices en/hi/kn\neSpeak NG fallback"]
+    STT["Faster-Whisper tiny/base<br/>CPU int8, multilingual"]
+    TTS["Piper voices en/hi/kn<br/>eSpeak NG fallback"]
   end
   subgraph Intelligence ["Intelligence (Part 5)"]
-    AGENT["Receptionist agent\nschema-validated tools\nconfirmation gates"]
-    LLM["Ollama qwen3:0.6b\nlocal GGUF only"]
+    AGENT["Receptionist agent<br/>schema-validated tools<br/>confirmation gates"]
+    LLM["Ollama qwen3:0.6b<br/>local GGUF only"]
   end
   subgraph Data ["Data (Parts 1 + 5)"]
-    DB[("SQLite v3\nappointments - customers - calls\ntranscripts - business - FTS5 knowledge")]
+    DB[("SQLite v3<br/>appointments - customers - calls<br/>transcripts - business - FTS5 knowledge")]
   end
   subgraph Admin ["Admin (Part 5)"]
-    DASH["Loopback dashboard\nREST + WebSocket + static UI\nbearer-token auth"]
+    DASH["Loopback dashboard<br/>REST + WebSocket + static UI<br/>bearer-token auth"]
   end
   AST -- "ARI: events ws / control http" --> GW
   AST <-- "ExternalMedia RTP, PCMU" --> RTP
