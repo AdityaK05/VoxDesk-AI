@@ -1,0 +1,29 @@
+Sunrise Dental Clinic (fictional demonstration data)
+
+About us
+Sunrise Dental Clinic is a small family dental practice at 12 MG Road, Bengaluru 560001.
+Phone: +91-80-4000-0000. Email: hello@sunrise-dental.example.
+
+Business hours
+We are open Monday to Saturday from 9:00 to 17:00. We are closed on Sundays and public holidays.
+The last appointment of the day starts 30 minutes before closing.
+
+Services and prices
+Dental checkup: 30 minutes, 500 rupees.
+Teeth cleaning: 45 minutes, 1500 rupees.
+Root canal consultation: 30 minutes, 800 rupees.
+Braces consultation: 30 minutes, price shared after assessment.
+X-rays, fillings and other treatments are priced during your visit after the dentist examines you.
+
+Appointment policies
+Please arrive 10 minutes before your appointment time.
+Rescheduling and cancellation are free up to 4 hours before the appointment.
+If you are more than 15 minutes late we may need to reschedule you to the next free slot.
+New patients should bring a photo ID and any previous dental records.
+
+Payments
+We accept cash, UPI and all major cards. Insurance paperwork is provided on request after treatment.
+
+Important
+The receptionist cannot give medical diagnoses or treatment advice.
+For dental emergencies outside business hours, please visit the nearest hospital emergency department.

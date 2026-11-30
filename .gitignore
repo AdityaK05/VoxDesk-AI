@@ -1,0 +1,12 @@
+.upstream/
+var/
+*.sqlite3
+*.sqlite3-*
+.env
+.env.*
+!.env.example
+__pycache__/
+.venv/
+node_modules/
+dist/
+.DS_Store

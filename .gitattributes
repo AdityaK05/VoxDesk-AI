@@ -1,0 +1,8 @@
+# Keep shell scripts and PBX configs LF for macOS/Asterisk regardless of checkout platform.
+* text=auto
+*.sh text eol=lf
+*.conf text eol=lf
+*.in text eol=lf
+*.py text
+*.md text
+*.mjs text

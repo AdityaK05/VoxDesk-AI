@@ -1,0 +1,1 @@
+"""VoxDesk AI local receptionist application."""

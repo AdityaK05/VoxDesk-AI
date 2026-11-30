@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoxDesk AI — Clinic Dashboard</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>VoxDesk <span>AI</span></h1>
+  <nav id="tabs">
+    <button data-page="overview" class="active">Overview</button>
+    <button data-page="live">Live call</button>
+    <button data-page="calls">Call history</button>
+    <button data-page="appointments">Appointments</button>
+    <button data-page="knowledge">Knowledge base</button>
+    <button data-page="settings">Settings</button>
+  </nav>
+  <div id="session">
+    <input id="token" type="password" placeholder="Paste admin token" autocomplete="off">
+    <button id="connect">Connect</button>
+    <span id="state" class="pill">offline</span>
+  </div>
+</header>
+<main>
+  <section id="page-overview" class="page active">
+    <div id="metrics" class="cards"></div>
+    <div class="panel"><h2>Calls, last 7 days</h2><svg id="chart" viewBox="0 0 420 120" role="img"></svg></div>
+  </section>
+  <section id="page-live" class="page">
+    <div class="panel"><h2>Active call</h2><dl id="live"></dl>
+    <p class="muted">Live transcript lines appear only when the gateway runs with VOXDESK_SAVE_TRANSCRIPTS=1.</p></div>
+  </section>
+  <section id="page-calls" class="page">
+    <div class="panel"><h2>Call history</h2><table id="calls"></table><pre id="transcript" class="muted"></pre></div>
+  </section>
+  <section id="page-appointments" class="page">
+    <div class="panel"><h2>Appointments</h2>
+      <form id="filter"><input name="q" placeholder="Search name"><input name="date" placeholder="YYYY-MM-DD">
+      <select name="status"><option value="">any status</option><option>booked</option><option>cancelled</option></select>
+      <button>Filter</button></form>
+      <table id="appointments"></table></div>
+  </section>
+  <section id="page-knowledge" class="page">
+    <div class="panel"><h2>Documents</h2>
+      <form id="upload"><input type="file" id="file" accept=".txt,.pdf,.docx"><button>Upload & index</button>
+      <button type="button" id="reindex">Re-index all</button></form>
+      <table id="documents"></table></div>
+  </section>
+  <section id="page-settings" class="page">
+    <div class="panel"><h2>Business settings</h2><form id="business"></form>
+    <h2>Weekly hours</h2><table id="hours"></table>
+    <h2>Services</h2><table id="services"></table></div>
+  </section>
+  <p id="error" class="error"></p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
