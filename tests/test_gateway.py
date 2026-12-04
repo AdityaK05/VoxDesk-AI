@@ -112,7 +112,10 @@ class FakeAsterisk:
             writer.write(_server_frame(b'', opcode=9))  # ping; the client must pong
             await writer.drain()
             self.ws_ready.set()
-            await self._consume_client_frames(reader)
+            try:
+                await self._consume_client_frames(reader)
+            finally:
+                writer.close()
             return
         self.requests.append(f'{method} {target}')
         status, body = self.route(method, target)

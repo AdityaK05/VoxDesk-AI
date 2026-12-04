@@ -33,7 +33,13 @@ class AriClient:
                           f'Authorization: {self.authorization}\r\nConnection: close\r\n'
                           'Content-Length: 0\r\n\r\n').encode())
             await writer.drain()
-            raw = await asyncio.wait_for(reader.read(2_000_000), self.timeout)
+            raw = bytearray()
+            while len(raw) < 2_000_000:
+                chunk = await asyncio.wait_for(reader.read(65536), self.timeout)
+                if not chunk:
+                    break
+                raw += chunk
+            raw = bytes(raw)
         except (OSError, TimeoutError) as error:
             raise GatewayError(f'ARI {method} {path}: {error}') from error
         finally:
@@ -57,10 +63,13 @@ class AriClient:
             raise GatewayError(f'ARI {method} {path}: HTTP {status}.')
         return json.loads(body) if status == 200 and body else None
 
+    def _safe_id(self, value: str, label: str) -> str:
+        if not re.fullmatch(r'[\w.-]+', value):
+            raise GatewayError(f'Unsupported {label} identifier.')
+        return urllib.parse.quote(value, safe='')
+
     def _channel(self, channel_id: str) -> str:
-        if not re.fullmatch(r'[\w.-]+', channel_id):
-            raise GatewayError('Unsupported channel identifier.')
-        return f'/channels/{urllib.parse.quote(channel_id)}'
+        return f'/channels/{self._safe_id(channel_id, "channel")}'
 
     async def answer(self, channel_id):
         await self.request('POST', self._channel(channel_id) + '/answer', expected=(204,))
@@ -73,11 +82,11 @@ class AriClient:
         return bridge['id']
 
     async def add_to_bridge(self, bridge_id, channel_id):
-        await self.request('POST', f'/bridges/{urllib.parse.quote(bridge_id)}/addChannel',
+        await self.request('POST', f'/bridges/{self._safe_id(bridge_id, "bridge")}/addChannel',
                            {'channel': channel_id}, expected=(204,))
 
     async def destroy_bridge(self, bridge_id):
-        await self.request('DELETE', f'/bridges/{urllib.parse.quote(bridge_id)}', expected=(204, 404))
+        await self.request('DELETE', f'/bridges/{self._safe_id(bridge_id, "bridge")}', expected=(204, 404))
 
     async def external_media(self, external_host) -> str:
         channel = await self.request('POST', '/channels/externalMedia',

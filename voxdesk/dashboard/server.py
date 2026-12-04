@@ -18,7 +18,15 @@ from ..knowledge import KnowledgeError
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 STATIC = Path(__file__).resolve().parent / 'static'
 STATIC_FILES = {'': 'index.html', 'index.html': 'index.html', 'app.css': 'app.css', 'app.js': 'app.js'}
-CONTENT_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript'}
+CONTENT_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+                 '.js': 'text/javascript; charset=utf-8'}
+SECURITY_HEADERS = (
+    "X-Content-Type-Options: nosniff\r\n"
+    "X-Frame-Options: DENY\r\n"
+    "Referrer-Policy: no-referrer\r\n"
+    "Content-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; "
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'\r\n"
+)
 MAX_BODY = 2_100_000
 
 
@@ -68,6 +76,7 @@ class DashboardServer:
         self.status_path = status_path
         self.host, self.port = host, port
         self.server = None
+        self._ws_writers = set()
 
     async def start(self) -> int:
         self.server = await asyncio.start_server(self._handle, self.host, self.port)
@@ -75,20 +84,32 @@ class DashboardServer:
         return self.port
 
     async def close(self):
-        self.server.close()
-        await self.server.wait_closed()
+        for writer in list(self._ws_writers):
+            writer.close()
+        if self.server is not None:
+            self.server.close()
+            await self.server.wait_closed()
 
     async def serve_forever(self):
         async with self.server:
             await self.server.serve_forever()
 
-    def _authorized(self, headers, query) -> bool:
+    def _authorized(self, headers, query, *, allow_query=False) -> bool:
         presented = headers.get('authorization', '')
         if presented.startswith('Bearer '):
             presented = presented[7:]
-        else:
+        elif allow_query:
             presented = query.get('token', [''])[0]
-        return secrets.compare_digest(presented, self.token)
+        else:
+            presented = ''
+        return bool(presented) and secrets.compare_digest(presented, self.token)
+
+    def _allowed_origin(self, headers) -> bool:
+        origin = headers.get('origin')
+        if not origin:
+            return True
+        parsed = urllib.parse.urlsplit(origin)
+        return parsed.scheme in ('http', 'https') and parsed.hostname in ('127.0.0.1', 'localhost', '::1')
 
     async def _handle(self, reader, writer):
         try:
@@ -106,19 +127,26 @@ class DashboardServer:
                 headers[name.strip().lower()] = value.strip()
             parsed = urllib.parse.urlsplit(target)
             query = urllib.parse.parse_qs(parsed.query)
-            length = int(headers.get('content-length', '0') or '0')
+            try:
+                length = int(headers.get('content-length', '0') or '0')
+            except ValueError:
+                return self._respond(writer, 400, {'error': 'Invalid Content-Length.'})
+            if length < 0:
+                return self._respond(writer, 400, {'error': 'Invalid Content-Length.'})
             if length > MAX_BODY:
                 return self._respond(writer, 413, {'error': 'Body too large.'})
             body = await reader.readexactly(length) if length else b''
 
             if parsed.path == '/ws':
-                if not self._authorized(headers, query):
+                if not self._allowed_origin(headers):
+                    return self._respond(writer, 403, {'error': 'Origin not allowed.'})
+                if not self._authorized(headers, query, allow_query=True):
                     return self._respond(writer, 401, {'error': 'Missing or wrong token.'})
                 return await self._websocket(reader, writer, headers)
             name = parsed.path.lstrip('/')
             if method == 'GET' and name in STATIC_FILES:
                 return self._static(writer, STATIC_FILES[name])
-            if parsed.path == '/api/health':
+            if method == 'GET' and parsed.path == '/api/health':
                 return self._respond(writer, 200, {'status': 'ok'})
             if not self._authorized(headers, query):
                 return self._respond(writer, 401, {'error': 'Missing or wrong token.'})
@@ -138,13 +166,13 @@ class DashboardServer:
         body = json.dumps(payload, ensure_ascii=False).encode()
         writer.write((f'HTTP/1.1 {status} VoxDesk\r\nContent-Type: application/json; charset=utf-8\r\n'
                       f'Content-Length: {len(body)}\r\nCache-Control: no-store\r\n'
-                      'X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n').encode() + body)
+                      f'{SECURITY_HEADERS}Connection: close\r\n\r\n').encode() + body)
 
     def _static(self, writer, filename):
         path = STATIC / filename
         body = path.read_bytes()
         writer.write((f'HTTP/1.1 200 OK\r\nContent-Type: {CONTENT_TYPES[path.suffix]}\r\n'
-                      f'Content-Length: {len(body)}\r\nX-Content-Type-Options: nosniff\r\n'
+                      f'Content-Length: {len(body)}\r\n{SECURITY_HEADERS}'
                       'Connection: close\r\n\r\n').encode() + body)
 
     def _live_status(self) -> dict:
@@ -221,24 +249,31 @@ class DashboardServer:
         writer.write((f'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
                       f'Sec-WebSocket-Accept: {accept}\r\n\r\n').encode())
         await writer.drain()
+        self._ws_writers.add(writer)
         previous = None
-        while True:
-            with open_database(self.db_path) as connection:
-                snapshot = {'type': 'snapshot', 'live': self._live_status(), 'overview': overview(connection)}
-            encoded = json.dumps(snapshot, ensure_ascii=False).encode()
-            if encoded != previous:
-                frame = bytes([0x81])
-                if len(encoded) < 126:
-                    frame += bytes([len(encoded)])
-                else:
-                    frame += bytes([126]) + len(encoded).to_bytes(2, 'big')
-                writer.write(frame + encoded)
-                await writer.drain()
-                previous = encoded
-            try:
-                await asyncio.wait_for(reader.read(0), 0.5)
-                await asyncio.sleep(0.5)
-            except (TimeoutError, ConnectionError):
-                await asyncio.sleep(0.5)
-            if reader.at_eof():
-                return
+        try:
+            while not writer.is_closing():
+                with open_database(self.db_path) as connection:
+                    snapshot = {'type': 'snapshot', 'live': self._live_status(), 'overview': overview(connection)}
+                encoded = json.dumps(snapshot, ensure_ascii=False).encode()
+                if encoded != previous:
+                    frame = bytes([0x81])
+                    if len(encoded) < 126:
+                        frame += bytes([len(encoded)])
+                    elif len(encoded) < 65536:
+                        frame += bytes([126]) + len(encoded).to_bytes(2, 'big')
+                    else:
+                        frame += bytes([127]) + len(encoded).to_bytes(8, 'big')
+                    writer.write(frame + encoded)
+                    await writer.drain()
+                    previous = encoded
+                try:
+                    chunk = await asyncio.wait_for(reader.read(1024), 0.5)
+                    if not chunk or (chunk[0] & 0x0F) == 8:
+                        return
+                except TimeoutError:
+                    pass
+                except ConnectionError:
+                    return
+        finally:
+            self._ws_writers.discard(writer)

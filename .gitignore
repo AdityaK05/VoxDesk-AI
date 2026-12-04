@@ -6,7 +6,16 @@ var/
 .env.*
 !.env.example
 __pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
 .venv/
 node_modules/
 dist/
+*.wav
+*.jsonl
+*.pid
+*.token
+*.log
 .DS_Store
+Thumbs.db

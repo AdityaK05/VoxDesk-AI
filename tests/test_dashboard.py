@@ -55,7 +55,32 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         status, page = await self.request('GET', '/', token=None, raw=True)
         self.assertEqual(status, 200)
         self.assertIn(b'VoxDesk', page)
+        self.assertEqual((await self.request('GET', f'/api/overview?token={TOKEN}', token=None))[0], 401)
         self.assertEqual((await self.request('GET', '/api/nope'))[0], 404)
+
+    async def test_security_headers_and_input_bounds(self):
+        reader, writer = await asyncio.open_connection('127.0.0.1', self.port)
+        writer.write((f'GET / HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nConnection: close\r\n\r\n').encode())
+        await writer.drain()
+        raw = await reader.read(2_000_000)
+        writer.close()
+        head = raw.partition(b'\r\n\r\n')[0].decode('latin-1')
+        self.assertIn('X-Content-Type-Options: nosniff', head)
+        self.assertIn('X-Frame-Options: DENY', head)
+        self.assertIn("Content-Security-Policy: default-src 'self'", head)
+        self.assertIn('Referrer-Policy: no-referrer', head)
+
+        reader, writer = await asyncio.open_connection('127.0.0.1', self.port)
+        writer.write((f'POST /api/settings HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n'
+                      f'Authorization: Bearer {TOKEN}\r\nContent-Length: -5\r\nConnection: close\r\n\r\n').encode())
+        await writer.drain()
+        bad = await reader.read(65536)
+        writer.close()
+        self.assertIn(b'400 VoxDesk', bad)
+
+        with self.assertRaises(Exception):
+            await WebSocket.connect('127.0.0.1', self.port, '/ws',
+                                    {'Authorization': f'Bearer {TOKEN}', 'Origin': 'https://evil.example'})
 
     async def test_overview_reports_only_recorded_facts(self):
         status, data = await self.request('GET', '/api/overview')

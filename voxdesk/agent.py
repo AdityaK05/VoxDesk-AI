@@ -6,6 +6,7 @@ backend, and success is reported only after the transaction commits.
 
 import json
 import re
+from datetime import UTC, datetime
 
 from . import clinic, knowledge
 from .appointments import AppointmentError
@@ -154,7 +155,11 @@ class Receptionist:
 
     def chat(self, messages) -> str:
         conversation = [dict(message) for message in messages]
-        conversation[0] = {'role': 'system', 'content': conversation[0]['content'] + self._facts()}
+        system = conversation[0]['content'].replace(
+            'You can discuss appointment preferences, but have no calendar, availability, pricing, or clinic knowledge. ',
+            'Use the provided tools for clinic knowledge, availability, bookings, and human transfer. ',
+        )
+        conversation[0] = {'role': 'system', 'content': system + self._facts()}
         for _ in range(self.max_rounds):
             message = self.llm.chat_message(conversation, tool_definitions())
             tool_calls = message.get('tool_calls') or []
@@ -183,7 +188,6 @@ class Receptionist:
         raise TurnError('The assistant could not finish the request; ask the caller to rephrase.')
 
     def _facts(self) -> str:
-        from datetime import UTC, datetime
         with open_database(self.db_path) as connection:
             config = clinic.business(connection)
             services = clinic.list_services(connection)

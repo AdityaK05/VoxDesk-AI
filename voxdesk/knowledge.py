@@ -46,7 +46,7 @@ def _pdf_text(data: bytes) -> str:
     for stream in PDF_STREAM.finditer(data):
         content = stream.group(1)
         try:
-            content = zlib.decompress(content)
+            content = zlib.decompressobj().decompress(content, MAX_BYTES * 5)
         except zlib.error:
             pass
         found = [match.group(1) for match in PDF_LITERAL.finditer(content)]
@@ -59,7 +59,13 @@ def _pdf_text(data: bytes) -> str:
 def _docx_text(data: bytes) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            document = ElementTree.fromstring(archive.read('word/document.xml'))
+            info = archive.getinfo('word/document.xml')
+            if info.file_size > MAX_BYTES * 5:
+                raise KnowledgeError('DOCX document content exceeds uncompressed size limit.')
+            raw = archive.read(info)
+            if len(raw) > MAX_BYTES * 5:
+                raise KnowledgeError('DOCX document content exceeds uncompressed size limit.')
+            document = ElementTree.fromstring(raw)
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as error:
         raise KnowledgeError('Not a readable DOCX document.') from error
     paragraphs = (''.join(node.text or '' for node in paragraph.iter(DOCX_TEXT))

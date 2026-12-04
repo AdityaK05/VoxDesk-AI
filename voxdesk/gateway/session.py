@@ -15,7 +15,7 @@ from ..database import open_database
 from ..voice import FRAME, RATE, TurnError, VoiceError
 from ..voice.audio import Converter
 from ..voice.conversation import Conversation
-from ..voice.metrics import peak_mib, timed, write_metrics
+from ..voice.metrics import peak_mib, write_metrics
 from ..voice.vad import Segmenter
 
 PACKET_SECONDS = 0.02
@@ -321,7 +321,8 @@ class Gateway:
                 snapshot['last_turn'] = {'turn': turn, 'heard': heard, 'spoken': spoken, 'language': language}
         try:
             temporary = str(self.status_path) + '.tmp'
-            with open(temporary, 'w', encoding='utf-8') as output:
+            descriptor = os.open(temporary, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as output:
                 json.dump(snapshot, output)
             os.replace(temporary, self.status_path)
         except OSError as error:
